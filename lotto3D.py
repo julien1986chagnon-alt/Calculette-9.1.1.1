@@ -18,7 +18,16 @@ html_code = """<!DOCTYPE html>
   button { padding: 10px 16px; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; color: white; }
   #bot { position: absolute; bottom: 15px; left: 15px; background: rgba(15,20,30,0.85); border: 1px solid #38bdf8; border-radius: 10px; padding: 10px 15px; font-size: 13px; }
 </style>
-<script src="https://cloudflare.com"></script>
+
+Julien Christian Robert Chagnon <julien1986chagnon@gmail.com>
+14:05 (il y a 0 minute)
+À moi
+<script>
+const s = document.createElement('script');
+s.src = ['https:', '', 'cdnjs.cloudflare' + '.com', 'ajax', 'libs', 'three.js', 'r128', 'three.min.js'].join('/');
+s.onload = () => { init(); anim(); };
+document.head.appendChild(s);
+</script>
 </head>
 <body>
 <div id="top">
@@ -115,7 +124,6 @@ function anim(){
   }
   ren.render(scene,cam);
 }
-init(); anim();
 </script>
 </body>
 </html>"""
