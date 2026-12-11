@@ -1,348 +1,124 @@
 import streamlit as st
 import streamlit.components.v1 as components
 
-st.set_page_config(
-    page_title="Simulateur Lotto 3D",
-    page_icon="🎱",
-    layout="wide"
-)
+st.set_page_config(page_title="Simulateur Lotto 3D", layout="wide")
+st.title("🎱 Simulateur Physique Lotto 3D")
 
-st.title("🎱 Simulateur Physique Lotto 3D (45 Boules)")
-st.markdown("Maintenez le **clic gauche** (ou le doigt sur mobile) et glissez pour faire pivoter la sphère en 3D.")
-
-html_code = """
-<!DOCTYPE html>
-<html lang="fr">
+html_code = """<!DOCTYPE html>
+<html>
 <head>
 <meta charset="UTF-8">
 <style>
-  body {
-    margin: 0;
-    padding: 0;
-    background-color: #0f141e;
-    color: #ffffff;
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    overflow: hidden;
-    user-select: none;
-  }
-  #ui-top {
-    position: absolute;
-    top: 15px;
-    left: 15px;
-    right: 15px;
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    pointer-events: none;
-    z-index: 10;
-  }
-  #results-box {
-    background: rgba(15, 20, 30, 0.85);
-    border: 1px solid rgba(100, 180, 255, 0.3);
-    border-radius: 12px;
-    padding: 12px 18px;
-    pointer-events: auto;
-    min-width: 280px;
-  }
-  #results-title {
-    font-size: 15px;
-    font-weight: bold;
-    color: #ffd700;
-    margin-bottom: 8px;
-  }
-  #balls-tray {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    min-height: 38px;
-    align-items: center;
-  }
-  .drawn-ball {
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: bold;
-    font-size: 15px;
-    color: #111;
-    box-shadow: inset -3px -3px 6px rgba(0,0,0,0.4), 0 2px 5px rgba(0,0,0,0.5);
-    position: relative;
-  }
-  .bonus-tag {
-    position: absolute;
-    bottom: -14px;
-    font-size: 9px;
-    color: #ffd700;
-    text-transform: uppercase;
-  }
-  #buttons-box {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    pointer-events: auto;
-  }
-  button {
-    padding: 10px 18px;
-    font-size: 15px;
-    font-weight: bold;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: transform 0.1s, opacity 0.2s;
-  }
-  button:active { transform: scale(0.96); }
-  #btn-draw {
-    background-color: #0088ff;
-    color: white;
-    box-shadow: 0 4px 12px rgba(0, 136, 255, 0.4);
-  }
-  #btn-draw:hover { background-color: #0077e6; }
-  #btn-reset {
-    background-color: #ff8800;
-    color: white;
-  }
-  #btn-reset:hover { background-color: #e67a00; }
-  #ui-bottom {
-    position: absolute;
-    bottom: 15px;
-    left: 15px;
-    background: rgba(15, 20, 30, 0.85);
-    border: 1px solid rgba(100, 180, 255, 0.3);
-    border-radius: 12px;
-    padding: 12px 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    z-index: 10;
-  }
-  .slider-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    font-size: 13px;
-  }
-  .slider-row label { width: 110px; color: #cbd5e1; }
-  .slider-row input[type=range] { width: 140px; cursor: pointer; }
-  .slider-row span { width: 55px; text-align: right; font-weight: bold; color: #38bdf8; }
+  body { margin: 0; background: #0f141e; color: white; font-family: sans-serif; overflow: hidden; user-select: none; }
+  #top { position: absolute; top: 15px; left: 15px; right: 15px; display: flex; justify-content: space-between; pointer-events: none; }
+  #res { background: rgba(15,20,30,0.85); border: 1px solid #38bdf8; border-radius: 10px; padding: 10px 15px; pointer-events: auto; }
+  #tray { display: flex; gap: 8px; margin-top: 8px; min-height: 36px; align-items: center; }
+  .ball { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; color: #111; }
+  #btns { display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
+  button { padding: 10px 16px; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; color: white; }
+  #bot { position: absolute; bottom: 15px; left: 15px; background: rgba(15,20,30,0.85); border: 1px solid #38bdf8; border-radius: 10px; padding: 10px 15px; font-size: 13px; }
 </style>
 <script src="https://cloudflare.com"></script>
 </head>
 <body>
-
-<div id="ui-top">
-  <div id="results-box">
-    <div id="results-title">Numéros tirés (6 + 1 Bonus) :</div>
-    <div id="balls-tray"><span style="color:#64748b; font-size:13px;">En attente du tirage...</span></div>
-  </div>
-  <div id="buttons-box">
-    <button id="btn-draw" onclick="tirerUneBoule()">🎱 Donner un numéro</button>
-    <button id="btn-reset" onclick="reinitialiser()">🔄 Réinitialiser</button>
+<div id="top">
+  <div id="res"><b style="color:#ffd700">Numéros tirés (6 + 1 Bonus) :</b><div id="tray">En attente...</div></div>
+  <div id="btns">
+    <button style="background:#0088ff" onclick="tirer()">🎱 Donner un numéro</button>
+    <button style="background:#ff8800" onclick="init()">🔄 Réinitialiser</button>
   </div>
 </div>
-
-<div id="ui-bottom">
-  <div class="slider-row">
-    <label>Souffle Air :</label>
-    <input type="range" id="slider-air" min="0" max="50" step="0.5" value="28">
-    <span id="val-air">28.0</span>
-  </div>
-  <div class="slider-row">
-    <label>Tournoiement :</label>
-    <input type="range" id="slider-rot" min="0" max="3000" step="50" value="3000">
-    <span id="val-rot">3000</span>
-  </div>
-  <div class="slider-row">
-    <label>Vitesse Sim :</label>
-    <input type="range" id="slider-speed" min="0.05" max="2.5" step="0.05" value="1.0">
-    <span id="val-speed">1.0x</span>
-  </div>
+<div id="bot">
+  Air : <input type="range" id="air" min="0" max="50" step="0.5" value="28"> <span id="vair">28</span><br>
+  Rotation : <input type="range" id="rot" min="0" max="3000" step="50" value="3000"> <span id="vrot">3000</span><br>
+  Vitesse : <input type="range" id="spd" min="0.1" max="2.5" step="0.1" value="1.0"> <span id="vspd">1.0</span>
 </div>
-
 <script>
-const sAir = document.getElementById('slider-air');
-const sRot = document.getElementById('slider-rot');
-const sSpeed = document.getElementById('slider-speed');
-sAir.oninput = () => document.getElementById('val-air').innerText = parseFloat(sAir.value).toFixed(1);
-sRot.oninput = () => document.getElementById('val-rot').innerText = sRot.value;
-sSpeed.oninput = () => document.getElementById('val-speed').innerText = parseFloat(sSpeed.value).toFixed(2) + 'x';
+const sAir=document.getElementById('air'), sRot=document.getElementById('rot'), sSpd=document.getElementById('spd');
+sAir.oninput=()=>document.getElementById('vair').innerText=sAir.value;
+sRot.oninput=()=>document.getElementById('vrot').innerText=sRot.value;
+sSpd.oninput=()=>document.getElementById('vspd').innerText=sSpd.value;
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0f141e);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x0f141e);
+const cam=new THREE.PerspectiveCamera(45, window.innerWidth/window.innerHeight, 0.1, 100);
+let th=0, ph=Math.PI/2, rad=17.5;
+function uCam(){ cam.position.set(rad*Math.sin(ph)*Math.sin(th), rad*Math.cos(ph), rad*Math.sin(ph)*Math.cos(th)); cam.lookAt(0,0,0); }
+uCam();
+const ren=new THREE.WebGLRenderer({antialias:true}); ren.setSize(window.innerWidth, window.innerHeight); document.body.appendChild(ren.domElement);
+scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+const dl=new THREE.DirectionalLight(0xffffff, 0.8); dl.position.set(5,10,7); scene.add(dl);
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(5,24,18), new THREE.MeshBasicMaterial({color:0x38bdf8, wireframe:true, transparent:true, opacity:0.25})));
 
-const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
-let camTheta = 0;
-let camPhi = Math.PI / 2;
-const camRadius = 17.5;
-
-function updateCameraPosition() {
-  camera.position.x = camRadius * Math.sin(camPhi) * Math.sin(camTheta);
-  camera.position.y = camRadius * Math.cos(camPhi);
-  camera.position.z = camRadius * Math.sin(camPhi) * Math.cos(camTheta);
-  camera.lookAt(0, 0, 0);
-}
-updateCameraPosition();
-
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
-document.body.appendChild(renderer.domElement);
-
-const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
-scene.add(ambientLight);
-const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
-dirLight.position.set(5, 10, 7);
-scene.add(dirLight);
-
-const RAYON_SPHERE = 5.0;
-const RAYON_BOULE = 0.38;
-const GRAVITE = -14.0;
-const FRICTION = 0.65;
-const AMORTISSEMENT = 0.992;
-const VITESSE_MAX = 22.0;
-const ROTATION_MAX = 3500.0;
-
-const sphereGeo = new THREE.SphereGeometry(RAYON_SPHERE, 28, 20);
-const wireMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.22 });
-const sphereMesh = new THREE.Mesh(sphereGeo, wireMat);
-scene.add(sphereMesh);
-
-const tubeGeo = new THREE.CylinderGeometry(0.65, 0.65, 1.4, 16, 1, true);
-const tubeMat = new THREE.MeshBasicMaterial({ color: 0xffd700, wireframe: true, transparent: true, opacity: 0.5 });
-const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
-tubeMesh.position.set(0, RAYON_SPHERE + 0.6, 0);
-scene.add(tubeMesh);
-
-function creerTextureBoule(numero, couleurHex) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-
-  ctx.fillStyle = couleurHex;
-  ctx.fillRect(0, 0, 256, 128);
-
-  const positions =;
-  positions.forEach(x => {
-    ctx.beginPath();
-    ctx.arc(x, 64, 34, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-
-    ctx.fillStyle = '#111111';
-    ctx.font = 'bold 36px Arial';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(numero.toString(), x, 66);
-  });
-
-  return new THREE.CanvasTexture(canvas);
+function mkTex(n, c){
+  const cv=document.createElement('canvas'); cv.width=128; cv.height=64; const x=cv.getContext('2d');
+  x.fillStyle=c; x.fillRect(0,0,128,64);
+  [32,96].forEach(p=>{ x.beginPath(); x.arc(p,32,18,0,7); x.fillStyle='#fff'; x.fill(); x.fillStyle='#000'; x.font='bold 18px Arial'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(n,p,33); });
+  return new THREE.CanvasTexture(cv);
 }
 
-let boules = [];
-let numerosTires = [];
-const bouleGeo = new THREE.SphereGeometry(RAYON_BOULE, 20, 16);
-
-function creerBoules() {
-  boules.forEach(b => scene.remove(b.mesh));
-  boules = [];
-  numerosTires = [];
-  document.getElementById('balls-tray').innerHTML = '<span style="color:#64748b; font-size:13px;">En attente du tirage...</span>';
-
-  for (let i = 1; i <= 45; i++) {
-    const hue = (i * 8) % 360;
-    const couleurCss = `hsl(${hue}, 85%, 55%)`;
-    const texture = creerTextureBoule(i, couleurCss);
-    const mat = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.3, metalness: 0.1 });
-    const mesh = new THREE.Mesh(bouleGeo, mat);
-
-    const angle = i * 0.5;
-    const r = (i % 5) * 0.4;
-    mesh.position.set(Math.cos(angle) * r, 2.0 + (i * 0.05), Math.sin(angle) * r);
-    scene.add(mesh);
-
-    boules.push({
-      numero: i,
-      couleur: couleurCss,
-      mesh: mesh,
-      vel: new THREE.Vector3((Math.random() - 0.5) * 4, 0, (Math.random() - 0.5) * 4),
-      rotVel: new THREE.Vector3((Math.random() - 0.5) * 1000, (Math.random() - 0.5) * 1000, (Math.random() - 0.5) * 1000),
-      active: true
-    });
+let balls=[], drawn=[];
+const geo=new THREE.SphereGeometry(0.38,16,12);
+function init(){
+  balls.forEach(b=>scene.remove(b.m)); balls=[]; drawn=[];
+  document.getElementById('tray').innerHTML='En attente...';
+  for(let i=1;i<=45;i++){
+    const c=`hsl(${(i*8)%360},85%,55%)`;
+    const m=new THREE.Mesh(geo, new THREE.MeshStandardMaterial({map:mkTex(i,c)}));
+    m.position.set(Math.cos(i*0.5)*(i%5)*0.4, 2+i*0.05, Math.sin(i*0.5)*(i%5)*0.4);
+    scene.add(m);
+    balls.push({n:i, c:c, m:m, v:new THREE.Vector3((Math.random()-0.5)*4,0,(Math.random()-0.5)*4), r:new THREE.Vector3(500,500,500), act:true});
   }
 }
 
-function tirerUneBoule() {
-  const actives = boules.filter(b => b.active);
-  if (actives.length === 0) return;
+function tirer(){
+  const a=balls.filter(b=>b.act); if(!a.length) return;
+  const top=new THREE.Vector3(0,5,0);
+  let el=a.reduce((p,c)=>c.m.position.distanceTo(top)<p.m.position.distanceTo(top)?c:p);
+  el.act=false; scene.remove(el.m); drawn.push(el);
+  const tr=document.getElementById('tray'); if(drawn.length===1) tr.innerHTML='';
+  tr.innerHTML+=`<div class="ball" style="background:${el.c}">${el.n}</div>`;
+}
 
-  const sommet = new THREE.Vector3(0, RAYON_SPHERE, 0);
-  let elue = actives[0];
-  let minDist = elue.mesh.position.distanceTo(sommet);
+let dr=false, pr={x:0,y:0};
+ren.domElement.onpointerdown=e=>{dr=true; pr={x:e.clientX,y:e.clientY};};
+window.onpointerup=()=>dr=false;
+window.onpointermove=e=>{ if(!dr)return; th-=(e.clientX-pr.x)*0.008; ph=Math.max(0.2,Math.min(2.9,ph-(e.clientY-pr.y)*0.008)); uCam(); pr={x:e.clientX,y:e.clientY}; };
 
-  for (let b of actives) {
-    const d = b.mesh.position.distanceTo(sommet);
-    if (d < minDist) {
-      minDist = d;
-      elue = b;
+const clk=new THREE.Clock();
+function anim(){
+  requestAnimationFrame(anim);
+  const dt=Math.min(clk.getDelta(),0.03)*parseFloat(sSpd.value), fA=parseFloat(sAir.value), fR=parseFloat(sRot.value);
+  for(let i=0;i<balls.length;i++){
+    const b=balls[i]; if(!b.act) continue;
+    b.v.y-=14*dt;
+    if(Math.hypot(b.m.position.x,b.m.position.z)<2.4 && b.m.position.y<3.4){
+      b.v.y+=fA*Math.max(0.25,(5-b.m.position.y)/10)*2*dt;
+      if(b.m.position.y>1.2){ b.v.x+=(b.m.position.x*2+(Math.random()-0.5)*8)*dt; b.v.z+=(b.m.position.z*2+(Math.random()-0.5)*8)*dt; }
+      b.r.x+=(Math.random()-0.5)*6*fR*dt; b.r.y+=(Math.random()-0.5)*6*fR*dt; b.r.z+=(Math.random()-0.5)*6*fR*dt;
+    }
+    b.v.multiplyScalar(0.992).clampLength(0,22); b.r.multiplyScalar(0.985).clampLength(0,3500);
+    b.m.position.addScaledVector(b.v,dt);
+    b.m.rotation.x+=b.r.x*0.0174*dt; b.m.rotation.y+=b.r.y*0.0174*dt; b.m.rotation.z+=b.r.z*0.0174*dt;
+    if(b.m.position.length()>4.62){
+      const n=b.m.position.clone().normalize(); b.m.position.copy(n).multiplyScalar(4.62);
+      const vn=n.clone().multiplyScalar(b.v.dot(n)); b.v.sub(vn.multiplyScalar(2)).multiplyScalar(0.88);
+    }
+    for(let j=i+1;j<balls.length;j++){
+      const o=balls[j]; if(!o.act) continue;
+      const d=b.m.position.clone().sub(o.m.position), l=d.length();
+      if(l>0.001 && l<0.76){
+        const n=d.normalize(), ch=0.76-l; b.m.position.addScaledVector(n,ch*0.5); o.m.position.addScaledVector(n,-ch*0.5);
+        const vr=b.v.clone().sub(o.v), imp=vr.dot(n);
+        if(imp<0){ b.v.addScaledVector(n,-imp*0.92); o.v.addScaledVector(n,imp*0.92); }
+      }
     }
   }
-
-  elue.active = false;
-  scene.remove(elue.mesh);
-  numerosTires.push(elue);
-
-  const tray = document.getElementById('balls-tray');
-  if (numerosTires.length === 1) tray.innerHTML = '';
-
-  const ballDiv = document.createElement('div');
-  ballDiv.className = 'drawn-ball';
-  ballDiv.style.backgroundColor = elue.couleur;
-  ballDiv.innerText = elue.numero;
-
-  if (numerosTires.length === 7) {
-    const tag = document.createElement('span');
-    tag.className = 'bonus-tag';
-    tag.innerText = 'Bonus';
-    ballDiv.appendChild(tag);
-  }
-  tray.appendChild(ballDiv);
+  ren.render(scene,cam);
 }
+init(); anim();
+</script>
+</body>
+</html>"""
 
-function reinitialiser() {
-  creerBoules();
-}
-
-let isDragging = false;
-let prevMouse = { x: 0, y: 0 };
-
-renderer.domElement.addEventListener('pointerdown', (e) => {
-  isDragging = true;
-  prevMouse = { x: e.clientX, y: e.clientY };
-});
-window.addEventListener('pointerup', () => isDragging = false);
-window.addEventListener('pointermove', (e) => {
-  if (!isDragging) return;
-  const dx = e.clientX - prevMouse.x;
-  const dy = e.clientY - prevMouse.y;
-  camTheta -= dx * 0.008;
-  camPhi = Math.max(0.2, Math.min(Math.PI - 0.2, camPhi - dy * 0.008));
-  updateCameraPosition();
-  prevMouse = { x: e.clientX, y: e.clientY };
-});
-
-const clock = new THREE.Clock();
-const degToRad = Math.PI / 180;
-
-function limiterVecteur(v, maxVal) {
-  const len = v.length();
-  if (isNaN(len) || !isFinite(len)) return new THREE.Vector3(0, 0, 0);
-  if (len > maxVal) v.normalize().multiplyScalar(maxVal);
-  return v;
-}
-
-function animate() {
-  requestAnimationFrame(animate);
-
+components.html(html_code, height=650)
 
