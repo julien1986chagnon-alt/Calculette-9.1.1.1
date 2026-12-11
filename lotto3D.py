@@ -342,4 +342,7 @@ function limiterVecteur(v, maxVal) {
   return v;
 }
 
+function animate() {
+  requestAnimationFrame(animate);
+
 
