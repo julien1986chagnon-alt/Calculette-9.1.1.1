@@ -10,24 +10,16 @@ html_code = """<!DOCTYPE html>
 <meta charset="UTF-8">
 <style>
   body { margin: 0; background: #0f141e; color: white; font-family: sans-serif; overflow: hidden; user-select: none; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: grab; }
+  canvas:active { cursor: grabbing; }
   #top { position: absolute; top: 15px; left: 15px; right: 15px; display: flex; justify-content: space-between; pointer-events: none; }
   #res { background: rgba(15,20,30,0.85); border: 1px solid #38bdf8; border-radius: 10px; padding: 10px 15px; pointer-events: auto; }
   #tray { display: flex; gap: 8px; margin-top: 8px; min-height: 36px; align-items: center; }
-  .ball { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; color: #111; }
+  .ball { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; color: #111; box-shadow: inset -2px -2px 5px rgba(0,0,0,0.4); }
   #btns { display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
   button { padding: 10px 16px; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; color: white; }
   #bot { position: absolute; bottom: 15px; left: 15px; background: rgba(15,20,30,0.85); border: 1px solid #38bdf8; border-radius: 10px; padding: 10px 15px; font-size: 13px; }
 </style>
-
-Julien Christian Robert Chagnon <julien1986chagnon@gmail.com>
-14:05 (il y a 0 minute)
-À moi
-<script>
-const s = document.createElement('script');
-s.src = ['https:', '', 'cdnjs.cloudflare' + '.com', 'ajax', 'libs', 'three.js', 'r128', 'three.min.js'].join('/');
-s.onload = () => { init(); anim(); };
-document.head.appendChild(s);
-</script>
 </head>
 <body>
 <div id="top">
@@ -42,88 +34,136 @@ document.head.appendChild(s);
   Rotation : <input type="range" id="rot" min="0" max="3000" step="50" value="3000"> <span id="vrot">3000</span><br>
   Vitesse : <input type="range" id="spd" min="0.1" max="2.5" step="0.1" value="1.0"> <span id="vspd">1.0</span>
 </div>
+<canvas id="cv"></canvas>
 <script>
-const sAir=document.getElementById('air'), sRot=document.getElementById('rot'), sSpd=document.getElementById('spd');
-sAir.oninput=()=>document.getElementById('vair').innerText=sAir.value;
-sRot.oninput=()=>document.getElementById('vrot').innerText=sRot.value;
-sSpd.oninput=()=>document.getElementById('vspd').innerText=sSpd.value;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const sAir = document.getElementById('air'), sRot = document.getElementById('rot'), sSpd = document.getElementById('spd');
+sAir.oninput = () => document.getElementById('vair').innerText = sAir.value;
+sRot.oninput = () => document.getElementById('vrot').innerText = sRot.value;
+sSpd.oninput = () => document.getElementById('vspd').innerText = sSpd.value;
 
-const scene=new THREE.Scene(); scene.background=new THREE.Color(0x0f141e);
-const cam=new THREE.PerspectiveCamera(45, window.innerWidth/window.innerHeight, 0.1, 100);
-let th=0, ph=Math.PI/2, rad=17.5;
-function uCam(){ cam.position.set(rad*Math.sin(ph)*Math.sin(th), rad*Math.cos(ph), rad*Math.sin(ph)*Math.cos(th)); cam.lookAt(0,0,0); }
-uCam();
-const ren=new THREE.WebGLRenderer({antialias:true}); ren.setSize(window.innerWidth, window.innerHeight); document.body.appendChild(ren.domElement);
-scene.add(new THREE.AmbientLight(0xffffff, 0.7));
-const dl=new THREE.DirectionalLight(0xffffff, 0.8); dl.position.set(5,10,7); scene.add(dl);
-scene.add(new THREE.Mesh(new THREE.SphereGeometry(5,24,18), new THREE.MeshBasicMaterial({color:0x38bdf8, wireframe:true, transparent:true, opacity:0.25})));
+let W, H;
+function resize() { W = cv.width = window.innerWidth; H = cv.height = window.innerHeight; }
+window.onresize = resize; resize();
 
-function mkTex(n, c){
-  const cv=document.createElement('canvas'); cv.width=128; cv.height=64; const x=cv.getContext('2d');
-  x.fillStyle=c; x.fillRect(0,0,128,64);
-  [32,96].forEach(p=>{ x.beginPath(); x.arc(p,32,18,0,7); x.fillStyle='#fff'; x.fill(); x.fillStyle='#000'; x.font='bold 18px Arial'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(n,p,33); });
-  return new THREE.CanvasTexture(cv);
-}
+let balls = [], drawn = [], angY = 0, angX = 0, drag = false, px = 0, py = 0;
+cv.onpointerdown = e => { drag = true; px = e.clientX; py = e.clientY; };
+window.onpointerup = () => drag = false;
+window.onpointermove = e => {
+  if (!drag) return;
+  angY += (e.clientX - px) * 0.01;
+  angX = Math.max(-1.2, Math.min(1.2, angX + (e.clientY - py) * 0.01));
+  px = e.clientX; py = e.clientY;
+};
 
-let balls=[], drawn=[];
-const geo=new THREE.SphereGeometry(0.38,16,12);
-function init(){
-  balls.forEach(b=>scene.remove(b.m)); balls=[]; drawn=[];
-  document.getElementById('tray').innerHTML='En attente...';
-  for(let i=1;i<=45;i++){
-    const c=`hsl(${(i*8)%360},85%,55%)`;
-    const m=new THREE.Mesh(geo, new THREE.MeshStandardMaterial({map:mkTex(i,c)}));
-    m.position.set(Math.cos(i*0.5)*(i%5)*0.4, 2+i*0.05, Math.sin(i*0.5)*(i%5)*0.4);
-    scene.add(m);
-    balls.push({n:i, c:c, m:m, v:new THREE.Vector3((Math.random()-0.5)*4,0,(Math.random()-0.5)*4), r:new THREE.Vector3(500,500,500), act:true});
+function init() {
+  balls = []; drawn = [];
+  document.getElementById('tray').innerHTML = 'En attente...';
+  for (let i = 1; i <= 45; i++) {
+    const a = i * 0.5, r = (i % 5) * 0.4;
+    balls.push({
+      n: i, col: `hsl(${(i * 8) % 360}, 85%, 55%)`,
+      x: Math.cos(a) * r, y: -2 + i * 0.05, z: Math.sin(a) * r,
+      vx: (Math.random() - 0.5) * 4, vy: 0, vz: (Math.random() - 0.5) * 4,
+      spin: Math.random() * 6, act: true
+    });
   }
 }
 
-function tirer(){
-  const a=balls.filter(b=>b.act); if(!a.length) return;
-  const top=new THREE.Vector3(0,5,0);
-  let el=a.reduce((p,c)=>c.m.position.distanceTo(top)<p.m.position.distanceTo(top)?c:p);
-  el.act=false; scene.remove(el.m); drawn.push(el);
-  const tr=document.getElementById('tray'); if(drawn.length===1) tr.innerHTML='';
-  tr.innerHTML+=`<div class="ball" style="background:${el.c}">${el.n}</div>`;
+function tirer() {
+  const act = balls.filter(b => b.act);
+  if (!act.length) return;
+  let el = act.reduce((p, c) => (c.x*c.x + (c.y+5)*(c.y+5) + c.z*c.z) < (p.x*p.x + (p.y+5)*(p.y+5) + p.z*p.z) ? c : p);
+  el.act = false; drawn.push(el);
+  const tr = document.getElementById('tray');
+  if (drawn.length === 1) tr.innerHTML = '';
+  tr.innerHTML += `<div class="ball" style="background:${el.col}">${el.n}</div>`;
 }
 
-let dr=false, pr={x:0,y:0};
-ren.domElement.onpointerdown=e=>{dr=true; pr={x:e.clientX,y:e.clientY};};
-window.onpointerup=()=>dr=false;
-window.onpointermove=e=>{ if(!dr)return; th-=(e.clientX-pr.x)*0.008; ph=Math.max(0.2,Math.min(2.9,ph-(e.clientY-pr.y)*0.008)); uCam(); pr={x:e.clientX,y:e.clientY}; };
+function proj(x, y, z) {
+  let x1 = x * Math.cos(angY) - z * Math.sin(angY);
+  let z1 = z * Math.cos(angY) + x * Math.sin(angY);
+  let y2 = y * Math.cos(angX) - z1 * Math.sin(angX);
+  let z2 = z1 * Math.cos(angX) + y * Math.sin(angX);
+  let scale = 600 / (16 + z2);
+  return { sx: W / 2 + x1 * scale, sy: H / 2 + y2 * scale, sc: scale, z: z2 };
+}
 
-const clk=new THREE.Clock();
-function anim(){
-  requestAnimationFrame(anim);
-  const dt=Math.min(clk.getDelta(),0.03)*parseFloat(sSpd.value), fA=parseFloat(sAir.value), fR=parseFloat(sRot.value);
-  for(let i=0;i<balls.length;i++){
-    const b=balls[i]; if(!b.act) continue;
-    b.v.y-=14*dt;
-    if(Math.hypot(b.m.position.x,b.m.position.z)<2.4 && b.m.position.y<3.4){
-      b.v.y+=fA*Math.max(0.25,(5-b.m.position.y)/10)*2*dt;
-      if(b.m.position.y>1.2){ b.v.x+=(b.m.position.x*2+(Math.random()-0.5)*8)*dt; b.v.z+=(b.m.position.z*2+(Math.random()-0.5)*8)*dt; }
-      b.r.x+=(Math.random()-0.5)*6*fR*dt; b.r.y+=(Math.random()-0.5)*6*fR*dt; b.r.z+=(Math.random()-0.5)*6*fR*dt;
+let last = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min((now - last) / 1000, 0.03) * parseFloat(sSpd.value);
+  last = now;
+  const fA = parseFloat(sAir.value), fR = parseFloat(sRot.value);
+
+  for (let i = 0; i < balls.length; i++) {
+    let b = balls[i]; if (!b.act) continue;
+    b.vy += 14 * dt;
+    if (Math.hypot(b.x, b.z) < 2.4 && b.y > -3.4) {
+      b.vy -= fA * Math.max(0.25, (5 + b.y) / 10) * 2 * dt;
+      if (b.y < -1.2) { b.vx += (b.x * 2 + (Math.random() - 0.5) * 8) * dt; b.vz += (b.z * 2 + (Math.random() - 0.5) * 8) * dt; }
+      b.spin += fR * 0.05 * dt;
     }
-    b.v.multiplyScalar(0.992).clampLength(0,22); b.r.multiplyScalar(0.985).clampLength(0,3500);
-    b.m.position.addScaledVector(b.v,dt);
-    b.m.rotation.x+=b.r.x*0.0174*dt; b.m.rotation.y+=b.r.y*0.0174*dt; b.m.rotation.z+=b.r.z*0.0174*dt;
-    if(b.m.position.length()>4.62){
-      const n=b.m.position.clone().normalize(); b.m.position.copy(n).multiplyScalar(4.62);
-      const vn=n.clone().multiplyScalar(b.v.dot(n)); b.v.sub(vn.multiplyScalar(2)).multiplyScalar(0.88);
+    b.vx *= 0.992; b.vy *= 0.992; b.vz *= 0.992; b.spin *= 0.98;
+    b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+
+    let d = Math.hypot(b.x, b.y, b.z);
+    if (d > 4.62) {
+      let nx = b.x / d, ny = b.y / d, nz = b.z / d;
+      b.x = nx * 4.62; b.y = ny * 4.62; b.z = nz * 4.62;
+      let dot = b.vx * nx + b.vy * ny + b.vz * nz;
+      b.vx = (b.vx - 2 * dot * nx) * 0.88;
+      b.vy = (b.vy - 2 * dot * ny) * 0.88;
+      b.vz = (b.vz - 2 * dot * nz) * 0.88;
     }
-    for(let j=i+1;j<balls.length;j++){
-      const o=balls[j]; if(!o.act) continue;
-      const d=b.m.position.clone().sub(o.m.position), l=d.length();
-      if(l>0.001 && l<0.76){
-        const n=d.normalize(), ch=0.76-l; b.m.position.addScaledVector(n,ch*0.5); o.m.position.addScaledVector(n,-ch*0.5);
-        const vr=b.v.clone().sub(o.v), imp=vr.dot(n);
-        if(imp<0){ b.v.addScaledVector(n,-imp*0.92); o.v.addScaledVector(n,imp*0.92); }
+    for (let j = i + 1; j < balls.length; j++) {
+      let o = balls[j]; if (!o.act) continue;
+      let dx = b.x - o.x, dy = b.y - o.y, dz = b.z - o.z, dist = Math.hypot(dx, dy, dz);
+      if (dist > 0.001 && dist < 0.76) {
+        let nx = dx / dist, ny = dy / dist, nz = dz / dist, ch = (0.76 - dist) * 0.5;
+        b.x += nx * ch; b.y += ny * ch; b.z += nz * ch;
+        o.x -= nx * ch; o.y -= ny * ch; o.z -= nz * ch;
+        let imp = (b.vx - o.vx) * nx + (b.vy - o.vy) * ny + (b.vz - o.vz) * nz;
+        if (imp < 0) {
+          b.vx -= nx * imp * 0.92; b.vy -= ny * imp * 0.92; b.vz -= nz * imp * 0.92;
+          o.vx += nx * imp * 0.92; o.vy += ny * imp * 0.92; o.vz += nz * imp * 0.92;
+        }
       }
     }
   }
-  ren.render(scene,cam);
+
+  ctx.clearRect(0, 0, W, H);
+  // Dessin de la sphère 3D (anneaux)
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)'; ctx.lineWidth = 1.5;
+  for (let lat = -3; lat <= 3; lat += 1.5) {
+    let r = Math.sqrt(25 - lat * lat); ctx.beginPath();
+    for (let a = 0; a <= 6.4; a += 0.3) {
+      let p = proj(Math.cos(a) * r, lat, Math.sin(a) * r);
+      a === 0 ? ctx.moveTo(p.sx, p.sy) : ctx.lineTo(p.sx, p.sy);
+    }
+    ctx.stroke();
+  }
+  ctx.beginPath(); ctx.arc(W / 2, H / 2, 5 * (600 / 16), 0, Math.PI * 2); ctx.stroke();
+
+  // Tri en profondeur (Z-buffer) et dessin des 45 boules
+  let vis = balls.filter(b => b.act).map(b => ({ b, p: proj(b.x, b.y, b.z) })).sort((a, b) => b.p.z - a.p.z);
+  for (let item of vis) {
+    let { b, p } = item, r = 0.38 * p.sc;
+    ctx.beginPath(); ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
+    ctx.fillStyle = b.col; ctx.fill();
+    // Effet de tournoiement sur la pastille blanche du chiffre
+    let visibilite = Math.abs(Math.cos(b.spin));
+    if (visibilite > 0.35) {
+      ctx.beginPath(); ctx.ellipse(p.sx, p.sy, r * 0.65 * visibilite, r * 0.65, b.spin * 0.2, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fill();
+      if (fR < 1500 || b.spin < 2) {
+        ctx.fillStyle = '#111'; ctx.font = `bold ${Math.max(8, Math.floor(r * 0.75))}px Arial`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(b.n, p.sx, p.sy);
+      }
+    }
+  }
 }
+init(); requestAnimationFrame(loop);
 </script>
 </body>
 </html>"""
