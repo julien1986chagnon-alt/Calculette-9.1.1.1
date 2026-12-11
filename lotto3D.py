@@ -1,4 +1,4 @@
-from ursina import 
+import ursina  
 import random
 import math
 
